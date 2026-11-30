@@ -1,0 +1,30 @@
+#!/bin/sh
+# Codex 老手包 · git pre-commit 钩子
+# 作用：提交前检查本次暂存的 diff，新增行太多、注释占比太高就拦住。
+# 这是本项目里唯一真正“拦得住”的检查：Codex 的 Stop 钩子只能提醒，
+# 这个钩子在提交那一刻可以说不。
+#
+# 安装：由 install.py 自动复制到 .git/hooks/pre-commit 并加执行权限。
+# 卸载：删掉 .git/hooks/pre-commit 即可（如果里面只有这段内容）。
+# 跳过一次检查：git commit --no-verify（只在你明确知道自己在干什么时用）
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+CHECK="$REPO_ROOT/.codex-senior/scripts/check_diff.py"
+
+if [ ! -f "$CHECK" ]; then
+  # 检查脚本不在了就不拦，只提醒一句
+  echo "提醒：Codex 老手包的 check_diff.py 找不到了，本次提交不检查。"
+  exit 0
+fi
+
+python3 "$CHECK" --git --staged --max-added-lines 300 --max-comment-ratio 0.25
+STATUS=$?
+
+if [ $STATUS -ne 0 ]; then
+  echo ""
+  echo "提交被拦住了：上面的 diff 超了老手包的预算。"
+  echo "改小一点、删掉多余注释再提交；确实有理由超标时，用 git commit --no-verify 跳过这一次。"
+  exit 1
+fi
+
+exit 0
